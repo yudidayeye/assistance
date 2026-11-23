@@ -46,12 +46,33 @@ class _AiModelsPageState extends State<AiModelsPage> {
       ? _highestScore
       : _defaultMinimumScore;
   AiCostMetric _metric = AiCostMetric.task;
+  Iterable<AiCostMetric> get _availableMetrics => !kIsWeb
+      ? AiCostMetric.values
+      : AiCostMetric.values.where((metric) =>
+          metric == AiCostMetric.task ||
+          (_snapshot?.models.any((model) => model.cost(metric) != null) ??
+              false));
   AiModel? _selected;
 
   @override
   void initState() {
     super.initState();
-    _loadCache();
+    if (kIsWeb) {
+      _loadPublishedSnapshot();
+    } else {
+      _loadCache();
+    }
+  }
+
+  Future<void> _loadPublishedSnapshot() async {
+    try {
+      final snapshot = await _service.publishedSnapshot();
+      if (!mounted) return;
+      setState(() => _snapshot = snapshot);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = '无法加载发布时的榜单数据，请刷新页面或打开原始榜单。');
+    }
   }
 
   Future<void> _loadCache() async {
@@ -191,7 +212,7 @@ class _AiModelsPageState extends State<AiModelsPage> {
                                     if (date != null)
                                       Expanded(
                                           child: Text(
-                                              '${_cached ? "上次查询缓存" : "本次获取"}：$date',
+                                              '${kIsWeb ? "榜单抓取时间" : _cached ? "上次查询缓存" : "本次获取"}：$date',
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: AiDashboardTypography
@@ -199,7 +220,8 @@ class _AiModelsPageState extends State<AiModelsPage> {
                                                   .copyWith(
                                                       color:
                                                           theme.earthLight))),
-                                    if (_snapshot != null) _queryButton(theme),
+                                    if (!kIsWeb && _snapshot != null)
+                                      _queryButton(theme),
                                   ])),
                           if (kIsWeb)
                             Align(
@@ -219,7 +241,9 @@ class _AiModelsPageState extends State<AiModelsPage> {
                                         color: Theme.of(context)
                                             .colorScheme
                                             .error))),
-                          if (_snapshot == null)
+                          if (kIsWeb && _snapshot == null && _error == null)
+                            const Center(child: CircularProgressIndicator()),
+                          if (!kIsWeb && _snapshot == null)
                             InfoQueryCard(
                                 child: Column(
                                     crossAxisAlignment:
@@ -537,7 +561,7 @@ class _AiModelsPageState extends State<AiModelsPage> {
                       active: _metric != AiCostMetric.task,
                       singleLine: true,
                       options: [
-                        for (final metric in AiCostMetric.values)
+                        for (final metric in _availableMetrics)
                           AiFilterOption(metric, metric.label,
                               description: metric.unit)
                       ],
@@ -816,7 +840,9 @@ class _AiModelsPageState extends State<AiModelsPage> {
                           }),
                           const SizedBox(height: 12),
                           const Text(
-                              '数据来源为 Artificial Analysis 公开榜单，时间表示本机最近成功获取的时间。智能指数越高，综合能力越强。每任务成本为完成智能指数评测任务的加权平均成本。',
+                              kIsWeb
+                                  ? '数据来源为 Artificial Analysis 公开榜单，时间表示发布快照的抓取时间。智能指数越高，综合能力越强。每任务成本为完成智能指数评测任务的加权平均成本。'
+                                  : '数据来源为 Artificial Analysis 公开榜单，时间表示本机最近成功获取的时间。智能指数越高，综合能力越强。每任务成本为完成智能指数评测任务的加权平均成本。',
                               style: AiDashboardTypography.body),
                           const SizedBox(height: 8),
                           const Text(
@@ -978,7 +1004,7 @@ class _AiModelsPageState extends State<AiModelsPage> {
             Text(
                 '${model.creator} · 智能指数 ${model.intelligence.toStringAsFixed(2)}${model.estimated ? "（估计值）" : ""}',
                 style: AiDashboardTypography.body),
-            for (final metric in AiCostMetric.values)
+            for (final metric in _availableMetrics)
               Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(

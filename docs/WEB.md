@@ -10,7 +10,7 @@ Web 使用同一个 `lib/main.dart`、模块注册表、GoRouter、设计系统�
 | 周期记账 | 在 Web SQLite 中记录周期、阶段和收支，复用现有统计。 |
 | 生理期记录 | 在 Web SQLite 中保存记录，复用日历和统计。 |
 | 密码保险箱 | 复用主密码、Argon2id 与 AES-GCM，密文保存在浏览器。Windows 分类快捷方式仅在 Windows 应用提供，可在 PWA 中从工具箱进入对应分类。 |
-| 资讯查询 | 可在网页内尝试查询。源站必须允许浏览器跨域读取，查询失败时可点「打开原始榜单」。 |
+| 资讯查询 | 进入页面后自动显示随站点部署的榜单快照和抓取时间。可点「打开原始榜单」查看实时数据。 |
 | 数据备份 | 浏览器下载 JSON，并从所选 JSON 文件的字节导入。沿用原有合并和密码保险箱校验规则。 |
 | 局域网同步 | 浏览器无法运行现有的本地 HTTP 服务和套接字发现。通过设置中的 JSON 导入、导出手动迁移。 |
 | 原生安装包更新 | 在网页版本信息中查看版本。站点重新部署后刷新页面，或关闭并重新打开 PWA。 |
@@ -45,8 +45,11 @@ flutter run -d chrome --web-port 8080
 固定端口可复用本机浏览器中的开发数据。正式静态构建：
 
 ```powershell
+dart scripts/refresh_web_leaderboard.dart
 flutter build web --release
 ```
+
+先确认刷新脚本成功，再执行构建。脚本抓取并解析公开榜单，成功后替换 `web/ai-leaderboard.json`。抓取失败会保留已有快照。如需代理，可在命令前设置当前 PowerShell 会话的 `HTTPS_PROXY`。
 
 输出在 `build/web/`。仓库随附 `web/sqlite3.wasm` 和 `web/sqflite_sw.js`，构建会将两者复制到产物。更新 Web SQLite 相关依赖后，执行 `dart run sqflite_common_ffi_web:setup --force` 并一起更新这两个文件。SQLite Worker 用于运行数据库，网页启动没有注册离线缓存 Service Worker。 [SQLite Web 包文档](https://pub.dev/documentation/sqflite_common_ffi_web/latest/) · [Flutter Web 启动文档](https://docs.flutter.dev/platform-integration/web/bootstrapping)
 
@@ -70,6 +73,6 @@ flutter build web --release
 - 周期记账创建和编辑周期、阶段、收支；生理期记录新增及编辑后刷新，确认数据和统计保留。
 - 保险箱设置主密码、录入并解锁，刷新后重新解锁，确认能正确读取原密文。
 - 导出 JSON 到浏览器下载目录，再选择该文件验证导入预览和确认。用临时测试数据验证桌面与网页之间的迁移。
-- 在资讯详情试查原站，验证失败提示和「打开原始榜单」入口。
+- 打开资讯详情，确认自动显示榜单与抓取时间，并验证「打开原始榜单」入口。在 Android 和 Windows 检查「查询最新数据」。
 - 在 Web 检查局域网同步说明和版本信息。安装一个新构建后，用同一域名确认新界面和旧数据可读。
 - 在 Android 和 Windows 原生应用检查首页、旧数据库读取、备份、局域网同步、更新入口和 Windows 保险箱分类快捷方式。

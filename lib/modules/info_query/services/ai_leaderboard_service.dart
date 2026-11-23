@@ -46,6 +46,20 @@ class AiLeaderboardService {
   Future<AiSnapshot?> cached() async {
     final text = await readCache();
     if (text == null) return null;
+    return _decodeSnapshot(text);
+  }
+
+  Future<AiSnapshot> publishedSnapshot() async {
+    final uri = Uri.base.resolve('ai-leaderboard.json');
+    final response = await (client?.get(uri) ?? http.get(uri)).timeout(timeout);
+    if (response.statusCode == 200) {
+      final snapshot = _decodeSnapshot(utf8.decode(response.bodyBytes));
+      if (snapshot != null) return snapshot;
+    }
+    throw const AiQueryException('无法加载发布时的榜单数据');
+  }
+
+  AiSnapshot? _decodeSnapshot(String text) {
     try {
       final data = jsonDecode(text) as Map<String, dynamic>;
       if (data['schema'] != 1) return null;

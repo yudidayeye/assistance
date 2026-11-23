@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/module_system/module_context.dart';
@@ -32,6 +33,6 @@ class InfoQueryModule implements ToolModule {
   @override
   Future<void> onClose(ModuleContext context) async {}
   @override
-  Future<ModuleSummary> getSummary() async =>
-      const ModuleSummary(line1: 'AI 模型能力与价格', line2: '点击查询最新公开榜单');
+  Future<ModuleSummary> getSummary() async => const ModuleSummary(
+      line1: 'AI 模型能力与价格', line2: kIsWeb ? '查看发布时的公开榜单' : '点击查询最新公开榜单');
 }
