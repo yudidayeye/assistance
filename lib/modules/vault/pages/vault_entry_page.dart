@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/theme_extension.dart';
@@ -1080,7 +1082,7 @@ class _VaultEntryPageState extends State<VaultEntryPage> {
               ),
             ),
             const SizedBox(height: 12),
-            if (Platform.isWindows)
+            if (!kIsWeb && Platform.isWindows)
               ListTile(
                 leading: Icon(
                   Icons.desktop_windows_outlined,

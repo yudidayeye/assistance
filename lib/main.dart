@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -199,7 +200,7 @@ class ToolboxApp extends StatelessWidget {
       animation: ThemeProvider.instance,
       builder: (context, child) {
         return MaterialApp.router(
-          title: '理解',
+          title: kIsWeb ? 'Assistance' : '理解',
           theme: ThemeProvider.instance.themeData,
           routerConfig: router,
           debugShowCheckedModeBanner: false,

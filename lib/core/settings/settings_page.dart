@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -52,7 +53,7 @@ class _SettingsPageState extends State<SettingsPage> {
   void initState() {
     super.initState();
     _loadVersion();
-    _checkUpdate();
+    if (!kIsWeb) _checkUpdate();
   }
 
   @override
@@ -99,9 +100,11 @@ class _SettingsPageState extends State<SettingsPage> {
         valueListenable: _updateRevision,
         builder: (_, __, ___) {
           final update = _updateInfo;
-          final build = update?.currentBuildNumber ??
-              UpdateService.normalizeBuildNumber(info!.buildNumber,
-                  Platform.isAndroid ? 'android' : 'windows');
+          final build = kIsWeb
+              ? info!.buildNumber
+              : update?.currentBuildNumber ??
+                  UpdateService.normalizeBuildNumber(info!.buildNumber,
+                      Platform.isAndroid ? 'android' : 'windows');
           return AlertDialog(
             title: const Text('当前版本信息'),
             icon: Icon(Icons.info_outline_rounded, color: appTheme.primary),
@@ -123,9 +126,11 @@ class _SettingsPageState extends State<SettingsPage> {
                           '更新时间：${update.packageUpdatedAt!.toLocal().toIso8601String().substring(0, 16).replaceFirst('T', ' ')}'),
                   ],
                   AppSpacing.h12,
-                  Text(_isCheckingUpdate
-                      ? '正在检查更新…'
-                      : update?.statusMessage ?? '尚未检查更新'),
+                  Text(kIsWeb
+                      ? '网页版随站点更新，刷新页面即可加载新版本'
+                      : _isCheckingUpdate
+                          ? '正在检查更新…'
+                          : update?.statusMessage ?? '尚未检查更新'),
                   if (update?.releaseNotes?.isNotEmpty == true) ...[
                     AppSpacing.h12,
                     const Text('更新说明'),
@@ -144,9 +149,10 @@ class _SettingsPageState extends State<SettingsPage> {
                       _showUpdateDialog(appTheme);
                     },
                     child: const Text('查看更新')),
-              TextButton(
-                  onPressed: _isCheckingUpdate ? null : () => _checkUpdate(),
-                  child: const Text('检查更新')),
+              if (!kIsWeb)
+                TextButton(
+                    onPressed: _isCheckingUpdate ? null : () => _checkUpdate(),
+                    child: const Text('检查更新')),
             ],
           );
         },
@@ -156,7 +162,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   /// 检查更新
   Future<void> _checkUpdate({bool manual = false}) async {
-    if (!mounted || _isCheckingUpdate) return;
+    if (kIsWeb || !mounted || _isCheckingUpdate) return;
     setState(() {
       _isCheckingUpdate = true;
       _updateInfo = null;
@@ -388,34 +394,36 @@ class _SettingsPageState extends State<SettingsPage> {
       subtitle: _currentVersion.isEmpty ? '版本读取中' : 'V$_currentVersion',
       onTap: _showVersionInfo,
       showChevron: false,
-      trailing: SizedBox(
-        width: 120,
-        height: 44,
-        child: Align(
-          alignment: Alignment.centerRight,
-          child: _isCheckingUpdate
-              ? Tooltip(
-                  message: '正在检查更新…',
-                  child: SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: appTheme.primary)))
-              : TextButton(
-                  onPressed: hasUpdate
-                      ? () => _showUpdateDialog(appTheme)
-                      : () => _checkUpdate(manual: true),
-                  child: Text(
-                      hasUpdate
-                          ? (_updateInfo!.isPackageUpdate
-                              ? '安装包更新'
-                              : '更新 V$latestVersion')
-                          : '检查更新',
-                      style: AppTypography.caption
-                          .copyWith(color: appTheme.primary)),
-                ),
-        ),
-      ),
+      trailing: kIsWeb
+          ? null
+          : SizedBox(
+              width: 120,
+              height: 44,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: _isCheckingUpdate
+                    ? Tooltip(
+                        message: '正在检查更新…',
+                        child: SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: appTheme.primary)))
+                    : TextButton(
+                        onPressed: hasUpdate
+                            ? () => _showUpdateDialog(appTheme)
+                            : () => _checkUpdate(manual: true),
+                        child: Text(
+                            hasUpdate
+                                ? (_updateInfo!.isPackageUpdate
+                                    ? '安装包更新'
+                                    : '更新 V$latestVersion')
+                                : '检查更新',
+                            style: AppTypography.caption
+                                .copyWith(color: appTheme.primary)),
+                      ),
+              ),
+            ),
     );
   }
 
@@ -562,9 +570,9 @@ class _SettingsPageState extends State<SettingsPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
 
-    if (filePath == null) return; // 用户取消
+    if (!kIsWeb && filePath == null) return; // 用户取消
 
-    _showSnackBar('已导出到：$filePath');
+    _showSnackBar(kIsWeb ? '已交由浏览器下载，请查看下载记录' : '已导出到：$filePath');
   }
 
   Future<void> _handleImport() async {
@@ -573,17 +581,22 @@ class _SettingsPageState extends State<SettingsPage> {
       type: FileType.custom,
       allowedExtensions: ['json'],
       allowMultiple: false,
+      withData: kIsWeb,
     );
-    if (picked == null || picked.files.isEmpty) return;
+    if (!mounted || picked == null || picked.files.isEmpty) return;
 
-    final filePath = picked.files.single.path;
-    if (filePath == null) {
-      _showErrorDialog('导入失败', '无法获取文件路径');
+    final file = picked.files.single;
+    final bytes = kIsWeb ? file.bytes : null;
+    final filePath = kIsWeb ? null : file.path;
+    if (bytes == null && filePath == null) {
+      _showErrorDialog('导入失败', '无法读取所选文件');
       return;
     }
 
     // 2. 预览校验
-    final preview = _importExport.previewImportFromPath(filePath);
+    final preview = bytes == null
+        ? _importExport.previewImportFromPath(filePath!)
+        : _importExport.previewImportFromBytes(bytes);
     if (!preview.isReady) {
       _showErrorDialog('导入失败', preview.error ?? '文件格式无效');
       return;
@@ -603,7 +616,9 @@ class _SettingsPageState extends State<SettingsPage> {
     if (!mounted || confirmed != true) return;
 
     _showSnackBar('正在导入数据...');
-    final result = await _importExport.executeImport(preview.filePath!);
+    final result = bytes == null
+        ? await _importExport.executeImport(preview.filePath!)
+        : await _importExport.executeImportFromBytes(bytes);
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).hideCurrentSnackBar();

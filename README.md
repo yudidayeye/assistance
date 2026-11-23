@@ -120,7 +120,7 @@ docs/                            # PRD、SPEC、UI 规范
 ### 基础要求
 
 - Flutter stable
-- Dart SDK `>=3.0.0 <4.0.0`
+- Dart SDK 3.12 或更新的 3.x 版本，随 Flutter SDK 安装
 - Git
 
 建议先确认本机环境：
@@ -181,12 +181,15 @@ flutter run -d windows
 
 也可以将 `android` 或 `windows` 替换为 `flutter devices` 输出的具体设备 ID。
 
+Web 本地开发、Cloudflare Pages 部署和 iPhone 主屏幕安装见 [Web 与 PWA 指南](docs/WEB.md)。
+
 ## 数据存储与隐私
 
 业务数据默认保存在本地 SQLite 数据库 `toolbox.db` 中：
 
 - Android：应用私有数据库目录
 - Windows：应用支持目录下的 `my_assistant/toolbox.db`
+- Web：站点独立的 IndexedDB，由 SQLite WASM 管理
 
 项目不提供云端同步，也不应引入遥测。局域网同步只在用户主动进入同步页面并操作时使用本地网络。
 

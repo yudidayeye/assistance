@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/theme/theme_extension.dart';
@@ -200,6 +201,15 @@ class _AiModelsPageState extends State<AiModelsPage> {
                                                           theme.earthLight))),
                                     if (_snapshot != null) _queryButton(theme),
                                   ])),
+                          if (kIsWeb)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                onPressed: _openSource,
+                                icon: const Icon(Icons.open_in_new, size: 16),
+                                label: const Text('打开原始榜单'),
+                              ),
+                            ),
                           if (_error != null)
                             Padding(
                                 padding:

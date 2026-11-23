@@ -1,4 +1,6 @@
 import 'dart:io';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -84,7 +86,7 @@ class VaultShortcutService {
     required String categoryName,
     required IconData categoryIcon,
   }) async {
-    if (!Platform.isWindows) {
+    if (kIsWeb || !Platform.isWindows) {
       throw UnsupportedError('仅 Windows 支持创建桌面快捷方式');
     }
     if (categoryId <= 0) {

@@ -67,10 +67,11 @@ class AiLeaderboardService {
   Future<AiSnapshot> query() async {
     try {
       final uri = Uri.parse(sourceUrl);
-      const headers = {
+      final headers = {
         'Accept': 'text/html',
-        'Cache-Control': 'no-cache',
-        'User-Agent': 'Mozilla/5.0 (compatible; AssistanceInfoQuery/1.0)'
+        if (!kIsWeb) 'Cache-Control': 'no-cache',
+        if (!kIsWeb)
+          'User-Agent': 'Mozilla/5.0 (compatible; AssistanceInfoQuery/1.0)'
       };
       final response = await (client?.get(uri, headers: headers) ??
               http.get(uri, headers: headers))
@@ -96,7 +97,8 @@ class AiLeaderboardService {
     } on SocketException {
       throw const AiQueryException('无法连接数据源，请检查网络或代理后重试');
     } on http.ClientException {
-      throw const AiQueryException('无法连接数据源，请检查网络或代理后重试');
+      throw const AiQueryException(
+          kIsWeb ? '浏览器无法读取榜单，可能受跨域访问限制。请打开原始榜单查看最新数据' : '无法连接数据源，请检查网络或代理后重试');
     } on HandshakeException {
       throw const AiQueryException('安全连接失败，请检查设备时间或网络设置');
     } on FormatException {

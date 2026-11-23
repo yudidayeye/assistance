@@ -132,14 +132,22 @@ class ImportExportService {
   // ═══════════════════════════════════════════════════════════════
 
   /// 从给定路径解析并校验 JSON 结构（不写入数据库）。
-  ImportPreviewResult previewImportFromPath(String filePath) {
+  ImportPreviewResult previewImportFromPath(String filePath) =>
+      _previewImport(filePath: filePath);
+
+  ImportPreviewResult previewImportFromBytes(Uint8List bytes) =>
+      _previewImport(bytes: bytes);
+
+  ImportPreviewResult _previewImport({String? filePath, Uint8List? bytes}) {
     try {
-      final file = File(filePath);
-      if (!file.existsSync()) {
+      final file = filePath == null ? null : File(filePath);
+      if (file != null && !file.existsSync()) {
         return ImportPreviewResult.invalidFormat('文件不存在：$filePath');
       }
 
-      final content = file.readAsStringSync(encoding: utf8);
+      final content = bytes == null
+          ? file!.readAsStringSync(encoding: utf8)
+          : utf8.decode(bytes);
       final json = jsonDecode(content) as Map<String, dynamic>;
 
       final validationError = _validateStructure(json);
@@ -193,10 +201,18 @@ class ImportExportService {
 
   /// 执行实际导入（需在用户确认后调用）。
   /// 整个操作在一个事务中原子完成。
-  Future<ImportResult> executeImport(String filePath) async {
+  Future<ImportResult> executeImport(String filePath) =>
+      _executeImport(filePath: filePath);
+
+  Future<ImportResult> executeImportFromBytes(Uint8List bytes) =>
+      _executeImport(bytes: bytes);
+
+  Future<ImportResult> _executeImport(
+      {String? filePath, Uint8List? bytes}) async {
     try {
-      final file = File(filePath);
-      final content = await file.readAsString(encoding: utf8);
+      final content = bytes == null
+          ? await File(filePath!).readAsString(encoding: utf8)
+          : utf8.decode(bytes);
       final json = jsonDecode(content) as Map<String, dynamic>;
       final data = json['data'] as Map<String, dynamic>;
 
@@ -927,7 +943,7 @@ class ImportPreviewResult {
   });
 
   factory ImportPreviewResult.ready({
-    required String filePath,
+    required String? filePath,
     required int settingsCount,
     required int periodRecordsCount,
     int bookPeriodsCount = 0,

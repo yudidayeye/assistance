@@ -1,10 +1,10 @@
-import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
-import 'package:path_provider/path_provider.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:path/path.dart' as p;
-import 'dart:io' show Platform, Directory;
+import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:sqflite/sqflite.dart';
 
-/// SQLite 全局数据库服务（原生平台：Windows/Android/iOS）
+import 'database_platform_native.dart'
+    if (dart.library.js_interop) 'database_platform_web.dart' as platform;
+
+/// SQLite 全局数据库服务
 class DatabaseService {
   static final DatabaseService instance = DatabaseService._();
   DatabaseService._();
@@ -60,50 +60,14 @@ class DatabaseService {
 
   /// 初始化数据库工厂
   static Future<void> initializeFactory() async {
-    if (Platform.isWindows || Platform.isLinux) {
-      try {
-        sqfliteFfiInit();
-        databaseFactory = databaseFactoryFfi;
-      } catch (e) {
-        debugPrint('SQLite FFI 初始化失败: $e');
-        debugPrint('请确保 sqlite3.dll 文件已放置在正确位置');
-        debugPrint('运行 windows/setup_sqlite3.bat 或手动下载 SQLite DLL');
-        rethrow;
-      }
-    }
+    platform.initializeDatabaseFactory();
   }
 
   /// 获取数据库实例
   Future<Database> get database async {
-    _db ??= await _initDatabase();
+    _db ??= await _openDatabaseAt(await platform.resolveDatabasePath(),
+        version: _currentVersion);
     return _db!;
-  }
-
-  Future<Database> _initDatabase() async {
-    final path = await _resolveDatabasePath();
-
-    // Desktop: keep the database in a fixed path so every launch entry point
-    // (flutter run / desktop shortcut / double-click) hits the same file
-    if (Platform.isWindows || Platform.isLinux) {
-      await Directory(p.dirname(path)).create(recursive: true);
-    }
-
-    return _openDatabaseAt(path, version: _currentVersion);
-  }
-
-  /// Resolve a fixed path for the database file.
-  ///
-  /// On desktop (Windows/Linux) the database lives under %APPDATA%, so every
-  /// launch entry point (flutter run / desktop shortcut / double-click) hits
-  /// the same file. On mobile the default sqflite app-private dir is used.
-  Future<String> _resolveDatabasePath() async {
-    if (Platform.isWindows || Platform.isLinux) {
-      final supportDir = await getApplicationSupportDirectory();
-      final appDir = p.join(supportDir.path, 'my_assistant');
-      return p.join(appDir, 'toolbox.db');
-    }
-    final dbPath = await getDatabasesPath();
-    return p.join(dbPath, 'toolbox.db');
   }
 
   Future<void> _onDowngrade(Database db, int oldVersion, int newVersion) async {

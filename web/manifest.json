@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "Assistance",
+  "short_name": "Assistance",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8f7f4",
+  "theme_color": "#f8f7f4",
+  "icons": [
+    { "src": "icons/assistance-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/assistance-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

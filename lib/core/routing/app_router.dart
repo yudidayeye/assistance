@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../module_system/module_registry.dart';
 import '../../pages/main_shell_page.dart';
@@ -59,7 +60,18 @@ class AppRouter {
           path: '/sync',
           pageBuilder: (context, state) => _buildPage(
             state: state,
-            child: const SyncPage(),
+            child: kIsWeb
+                ? Scaffold(
+                    appBar: AppBar(title: const Text('局域网同步')),
+                    body: const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text(
+                            '网页版支持在设置中导入或导出备份。局域网同步请使用 Android 或 Windows 应用。'),
+                      ),
+                    ),
+                  )
+                : const SyncPage(),
           ),
         ),
         GoRoute(
