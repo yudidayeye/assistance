@@ -191,12 +191,13 @@ class VaultService extends ChangeNotifier {
   ///
   /// 拖拽排序完成后统一持久化，幂等可重复调用。
   Future<void> updateCategoriesOrder(List<VaultCategory> categories) async {
+    final now = DateTime.now().toIso8601String();
     for (var i = 0; i < categories.length; i++) {
       final category = categories[i];
       if (category.id == null) continue;
       await _db.update(
         'mod_vault_categories',
-        {'sort_order': i},
+        {'sort_order': i, 'updated_at': now},
         where: 'id = ?',
         whereArgs: [category.id],
       );
@@ -230,12 +231,13 @@ class VaultService extends ChangeNotifier {
   ///
   /// 拖拽排序完成后统一持久化，幂等可重复调用。
   Future<void> updateEntriesOrder(List<VaultEntry> entries) async {
+    final now = DateTime.now().toIso8601String();
     for (var i = 0; i < entries.length; i++) {
       final entry = entries[i];
       if (entry.id == null) continue;
       await _db.update(
         'mod_vault_entries',
-        {'sort_order': i},
+        {'sort_order': i, 'updated_at': now},
         where: 'id = ?',
         whereArgs: [entry.id],
       );
@@ -257,8 +259,7 @@ class VaultService extends ChangeNotifier {
   /// 解密条目的密码字段
   ///
   /// 加密分类需要会话已解锁；未加密分类直接返回明文存储的密码
-  String? decryptEntryPassword(VaultEntry entry,
-      {required bool isEncrypted}) {
+  String? decryptEntryPassword(VaultEntry entry, {required bool isEncrypted}) {
     if (!isEncrypted) return entry.encryptedPassword;
     final key = VaultSession.instance.keyForEntry(entry.salt);
     if (key == null) return null;

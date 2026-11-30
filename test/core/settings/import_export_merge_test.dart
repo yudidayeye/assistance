@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_assistant/core/settings/import_export_service.dart';
 import 'package:my_assistant/core/storage/database_service.dart';
+import 'package:my_assistant/modules/vault/services/vault_service.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -57,6 +58,44 @@ void main() {
     await file.writeAsBytes(await service.generateExportBytes());
     return file;
   }
+
+  test('保险箱修改内容与排序同步，旧备份不覆盖新数据', () async {
+    final vault = VaultService.instance;
+    await db.insert('mod_vault_categories', category(1, '2026-01-01'));
+    await db.insert('mod_vault_categories', category(2, '2026-01-02'));
+    await db.insert('mod_vault_entries', entry(1, 1, '2026-01-01'));
+    await db.insert('mod_vault_entries', entry(2, 1, '2026-01-02'));
+    final oldBytes = await service.generateExportBytes();
+    await vault.updateEntry(
+        entryId: 1,
+        categoryId: 1,
+        title: '修改后的标题',
+        plainPassword: 'new-password',
+        username: 'new-user',
+        note: '新备注');
+    await vault.updateCategoriesOrder(
+        (await vault.getAllCategories()).reversed.toList());
+    await vault.updateEntriesOrder(
+        (await vault.getEntriesByCategory(1)).reversed.toList());
+    final newBytes = await service.generateExportBytes();
+    final expectedCategories =
+        await db.query('mod_vault_categories', orderBy: 'id');
+    final expectedEntries = await db.query('mod_vault_entries', orderBy: 'id');
+    expect(expectedCategories.first['updated_at'], isNot('2026-01-01'));
+    expect(expectedEntries.last['updated_at'], isNot('2026-01-02'));
+    await db.delete('mod_vault_entries');
+    await db.delete('mod_vault_categories');
+    expect((await service.executeImportFromBytes(oldBytes)).isSuccess, isTrue);
+    for (final bytes in [newBytes, newBytes, oldBytes]) {
+      final result = await service.executeImportFromBytes(bytes);
+      expect(result.isSuccess, isTrue, reason: result.error);
+      expect(await db.query('mod_vault_categories', orderBy: 'id'),
+          expectedCategories);
+      expect(
+          await db.query('mod_vault_entries', orderBy: 'id'), expectedEntries);
+      expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
+    }
+  });
 
   test('手机新增记账与电脑新增密码合并，重复同步不改变已有内容', () async {
     await db.insert('mod_vault_categories', category(1, 'shared'));

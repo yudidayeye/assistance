@@ -633,9 +633,8 @@ class ImportExportService {
       );
     }
 
-    // 保险箱暂不应用「同 id 更新」：条目更新涉及 encrypted_password/salt 与
-    // 密钥一致性防护，风险更高。此处有意丢弃 _prepareMerge 返回的 updates。
-    await _prepareMerge(txn, data, {
+    // 原地更新保留本地子记录，密文字段与独立盐在同一事务内更新。
+    final updates = await _prepareMerge(txn, data, {
       'vault_categories': null,
       'vault_entries': 'vault_categories',
     });
@@ -683,6 +682,19 @@ class ImportExportService {
         ],
       );
       entriesCount++;
+    }
+
+    for (final table in ['vault_categories', 'vault_entries']) {
+      for (final row in updates[table] ?? <Map<String, dynamic>>[]) {
+        final values = Map<String, dynamic>.from(row)..remove('id');
+        await txn.update('mod_$table', values,
+            where: 'id = ?', whereArgs: [row['id']]);
+        if (table == 'vault_categories') {
+          categoriesCount++;
+        } else {
+          entriesCount++;
+        }
+      }
     }
 
     return {
@@ -851,7 +863,10 @@ class ImportExportService {
           // 注意：这里必须用上面缓存的 sameIdRow/sameContentRow 判断，不能用
           // lazy 的 sameId/sameContent——matchedIds.add 之后它们重新求值会因
           // `!matchedIds.contains(...)` 过滤而变空，导致判定失效。
-          if (!identical(existing, sameContentRow)) {
+          if (!identical(existing, sameContentRow) ||
+              (table.key.startsWith('vault_') &&
+                  row.containsKey('sort_order') &&
+                  existing['sort_order'] != row['sort_order'])) {
             final localUpdated = (existing['updated_at'] as String?) ?? '';
             final incomingUpdated = (row['updated_at'] as String?) ?? '';
             if (incomingUpdated.compareTo(localUpdated) > 0) {
